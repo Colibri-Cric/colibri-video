@@ -11,7 +11,7 @@ import { APP_URL } from "./env";
 import { addFound, photoByTitle, searchPhotos } from "./photos";
 import { AiScene, AiScript, KINDS, normalise, type Script } from "./script";
 import { beginDraft, getVideo, listVideos, Stop } from "./videos";
-import { voiceOk, VOICES } from "./voices";
+import { listVoices, voiceOk } from "./voices";
 
 /* Lets a team member prepare scripts from their own Claude subscription. It only writes drafts:
    checking them, making the video and deleting stay in the app, with a person. */
@@ -42,10 +42,10 @@ export function mcpServer(u: User) {
   const guard = async (f: () => Promise<ReturnType<typeof text>>) => { try { return await f() } catch (e) { if (!(e instanceof Stop)) console.error("mcp", (e as Error).message); return oops(e instanceof Stop && e.code === "running" ? "This video is being prepared right now. Try again in a minute." : "This could not be saved. Check the script and try again.") } };
 
   m.registerTool("get_instructions", { title: "How to write a script", description: "Rules for research, narration, scenes and checking. Read this before writing a script.", inputSchema: z.object({ language: z.enum(["fr", "en"]), seconds: z.number().int().min(MIN).max(MAX) }), annotations: { readOnlyHint: true } }, async a => text(`# Research\n${RESEARCH}\n\n${FORMAT({ lang: a.language, seconds: a.seconds })}\n\n# Before saving\n${CHECK}\nIf something is unsupported, correct it before you save.`));
-  m.registerTool("list_voices_and_brands", { title: "Voices and brands", description: "Voices allowed for each language and the saved brands.", inputSchema: z.object({}), annotations: { readOnlyHint: true } }, async () => text({ voices: VOICES.map(v => ({ id: v.id, name: v.name, gender: v.woman ? "woman" : "man", accent: v.en, languages: v.langs })), brands: [{ id: null, name: "Colibri & Co (default)" }, ...await db.select({ id: brands.id, name: brands.name }).from(brands).orderBy(asc(brands.name))] }));
+  m.registerTool("list_voices_and_brands", { title: "Voices and brands", description: "Voices allowed for each language and the saved brands.", inputSchema: z.object({}), annotations: { readOnlyHint: true } }, async () => text({ voices: (await listVoices()).map(v => ({ id: v.id, name: v.name, gender: v.woman ? "woman" : "man", accent: v.en, languages: v.langs })), brands: [{ id: null, name: "Colibri & Co (default)" }, ...await db.select({ id: brands.id, name: brands.name }).from(brands).orderBy(asc(brands.name))] }));
   m.registerTool("search_photos", { title: "Search real photos", description: "Real photos from Wikimedia Commons that may be reused with credit. Put the chosen titles in the photos field of a scene.", inputSchema: z.object({ query: z.string().min(2).max(120) }), annotations: { readOnlyHint: true, openWorldHint: true } }, async a => text((await searchPhotos(a.query, 10).catch(() => [])).map(f => ({ title: f.title, description: f.desc, page: f.page, size: `${f.w}x${f.h}` }))));
   m.registerTool("create_draft", { title: "Save a script as a draft", description: "Saves a new script. It does not make the video: a person checks the draft in the app first.", inputSchema: z.object({ title: z.string().min(4).max(240), domain: z.string().min(2).max(60), audience: z.enum(["cameroon", "africa", "diaspora"]), language: z.enum(["fr", "en"]), voice: z.string().describe("Voice id from list_voices_and_brands"), seconds: z.number().int().min(MIN).max(MAX), brand_id: z.string().nullable().default(null), script: Draft, sources: Sources }), annotations: { readOnlyHint: false, destructiveHint: false } }, a => guard(async () => {
-    if (!voiceOk(a.voice, a.language)) return oops("This voice is not available in this language. Use list_voices_and_brands.");
+    if (!await voiceOk(a.voice, a.language)) return oops("This voice is not available in this language. Use list_voices_and_brands.");
     if (a.brand_id && !(await db.select({ id: brands.id }).from(brands).where(eq(brands.id, a.brand_id))).length) return oops("Unknown brand. Use list_voices_and_brands.");
     const [v] = await db.insert(videos).values({ userId: u.id, title: a.title, domain: a.domain, audience: a.audience, lang: a.language, voice: a.voice, seconds: a.seconds, brandId: a.brand_id, provider: "mcp" }).returning(); return save(v, a.script, a.sources);
   }));

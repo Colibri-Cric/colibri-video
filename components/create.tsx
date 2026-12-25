@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createVideo, startScript, uploadImage } from "@/app/actions";
 import { DOMAINS, domainName, errText, example } from "@/lib/text";
-import { VOICES } from "@/lib/voices";
+import type { Voice } from "@/lib/voices";
 import type { Lang } from "@/lib/script";
 import { useUi } from "./lang";
 import { Icon, I } from "./mark";
@@ -22,11 +22,11 @@ function Pill({ icon, label, value, open, set, name, wide, says, children }: { i
   const on = open === name; return <div className="relative max-sm:static" data-pill><button type="button" className="pill" aria-expanded={on} aria-label={`${label}: ${value}`} onClick={() => set(on ? "" : name)}>{icon}{value}<Icon d={I.down} size={15} /></button>{on && <div className={`menu absolute left-0 top-full z-10 mt-1.5 max-h-[340px] overflow-y-auto max-sm:inset-x-3 ${wide ? "w-[330px]" : "w-60"} max-sm:w-auto`}><p className="px-2.5 pb-1 pt-1.5 text-sm font-medium text-soft">{label}</p>{says && <p className="hint px-2.5 pb-2">{says}</p>}{children}</div>}</div>;
 }
 function Opts<V extends string | number>({ name, v, opts, on }: { name: string; v: V; opts: [V, React.ReactNode][]; on: (v: V) => void }) { return <div role="radiogroup" aria-label={name}>{opts.map(([k, x]) => <label key={k} className="opt cursor-pointer"><input type="radio" name={name} className="sr-only" checked={v === k} onChange={() => on(k)} /><span className="flex flex-1 items-center gap-2.5">{x}</span>{v === k && <span className="text-deep"><Icon d={I.check} size={17} /></span>}</label>)}</div> }
-export function Create({ brands, house, note, cost, children }: { note: string; cost: string; brands: Brand[]; house: Brand; children?: React.ReactNode }) {
+export function Create({ brands, house, note, cost, voices: everyVoice, children }: { voices: Voice[]; note: string; cost: string; brands: Brand[]; house: Brand; children?: React.ReactNode }) {
   const { l, t } = useUi(), router = useRouter(), all = [house, ...brands], audio = useRef<HTMLAudioElement>(null);
-  const [d, set] = useState({ domain: "", other: "", title: "", audience: "cameroon" as "cameroon" | "africa" | "diaspora", lang: l as Lang, voice: "essomba", seconds: 90, brandId: house.id, details: "" });
+  const [d, set] = useState({ domain: "", other: "", title: "", audience: "cameroon" as "cameroon" | "africa" | "diaspora", lang: l as Lang, voice: everyVoice[0]?.id ?? "", seconds: 90, brandId: house.id, details: "" });
   const [pics, setPics] = useState<{ file: File; url: string; caption: string; credit: string }[]>([]), [playing, setPlaying] = useState(""), [open, setOpen] = useState(""), [extra, setExtra] = useState(false), [busy, setBusy] = useState(""), [err, setErr] = useState("");
-  const up = (x: Partial<typeof d>) => set(o => ({ ...o, ...x })), voices = VOICES.filter(v => v.langs.includes(d.lang)), brand = all.find(b => b.id === d.brandId) ?? house, voice = voices.find(v => v.id === d.voice) ?? voices[0];
+  const up = (x: Partial<typeof d>) => set(o => ({ ...o, ...x })), voices = everyVoice.filter(v => v.langs.includes(d.lang)), brand = all.find(b => b.id === d.brandId) ?? house, voice = voices.find(v => v.id === d.voice) ?? voices[0];
   useEffect(() => { const out = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as Element).closest?.("[data-pill]")) setOpen("") }; addEventListener("pointerdown", out); addEventListener("keydown", out); return () => { removeEventListener("pointerdown", out); removeEventListener("keydown", out) } }, []);
   async function go(e: React.FormEvent) {
     e.preventDefault(); setErr(""); if (!d.domain) { setOpen("domain"); return } setBusy(t("Ouverture du projet…", "Opening the project…")); audio.current?.pause();
@@ -40,7 +40,7 @@ export function Create({ brands, house, note, cost, children }: { note: string; 
   const listen = (id: string) => { const a = audio.current!; if (playing === id) { a.pause(); return } a.src = `/api/files/sample/${id}-${d.lang}.mp3`; a.play().then(() => setPlaying(id), () => setPlaying("")) };
   const len = (n: number) => n === 60 ? "1 min" : n % 60 ? `${Math.floor(n / 60)} min ${n % 60}` : `${n / 60} min`;
   const pick = (x: Partial<typeof d>) => { up(x); setOpen("") }, AUD = { cameroon: t("Cameroun", "Cameroon"), africa: t("Afrique", "Africa"), diaspora: t("Diaspora", "Diaspora") }, LG = { fr: "Français", en: "English" };
-  const says = (a: string, b: string) => <span><span className="block font-medium leading-tight">{a}</span><span className="hint block leading-tight">{b}</span></span>, voicesIn = (x: Lang) => VOICES.filter(v => v.langs.includes(x)).length;
+  const says = (a: string, b: string) => <span><span className="block font-medium leading-tight">{a}</span><span className="hint block leading-tight">{b}</span></span>, voicesIn = (x: Lang) => everyVoice.filter(v => v.langs.includes(x)).length;
   const LEN_SAYS: Record<number, string> = { 60: t("6 à 8 scènes. Une seule idée, vite vue.", "6 to 8 scenes. One idea, quick to watch."), 90: t("8 à 11 scènes. Le sujet et ses causes. Conseillé.", "8 to 11 scenes. The subject and its causes. Recommended."), 120: t("11 à 14 scènes. Plus de chiffres et d’exemples.", "11 to 14 scenes. More figures and examples."), 150: t("14 à 18 scènes. Le plus complet, et le plus long à vérifier.", "14 to 18 scenes. The fullest, and the longest to check.") };
   const dot = (b: Brand) => <span className="size-4 shrink-0 rounded-full" style={{ background: b.color }} />, dom = !d.domain ? t("Choisir le domaine", "Choose the domain") : d.domain === "other" ? d.other || t("Autre", "Other") : domainName(d.domain, l);
   return <div className="mx-auto max-w-[52rem] px-5 pb-28 pt-10 lg:pt-[13vh]"><audio ref={audio} preload="none" onPause={() => setPlaying("")} onEnded={() => setPlaying("")} />

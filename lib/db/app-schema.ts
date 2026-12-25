@@ -1,6 +1,6 @@
-import { pgTable, text, integer, bigint, boolean, timestamp, jsonb, index, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, bigint, boolean, timestamp, jsonb, index, unique, primaryKey, customType } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema";
-import type { Script, Source, Timing } from "../script";
+import type { Lang, Script, Source, Timing } from "../script";
 
 const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
 const at = (n: string) => timestamp(n, { withTimezone: true });
@@ -104,3 +104,22 @@ export const usage = pgTable("usage", {
   detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
   createdAt: at("created_at").notNull().defaultNow(),
 }, t => [index("usage_month").on(t.kind, t.createdAt), index("usage_user").on(t.userId, t.createdAt)]);
+
+/* The voices people can choose. Adding one is a new row and its files, with no change to the code. */
+export const voices = pgTable("voices", {
+  id: text("id").primaryKey(), // also the name of its files in the private storage: ref/<id>.wav, ref/<id>.txt, sample/<id>-fr.mp3
+  name: text("name").notNull(),
+  woman: boolean("woman").notNull(),
+  fr: text("fr").notNull(), // where the accent comes from, in French then in English
+  en: text("en").notNull(),
+  langs: jsonb("langs").$type<Lang[]>().notNull(),
+  credit: text("credit"),
+  rank: integer("rank").notNull().default(100),
+});
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+/* safety copy of the recordings; the app reads them from the private storage */
+export const voiceFiles = pgTable("voice_files", {
+  voiceId: text("voice_id").notNull().references(() => voices.id, { onDelete: "cascade" }),
+  path: text("path").notNull(),
+  data: bytea("data").notNull(),
+}, t => [primaryKey({ columns: [t.voiceId, t.path] })]);

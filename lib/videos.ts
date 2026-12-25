@@ -31,7 +31,7 @@ export async function brandOf(v: Pick<Video, "brandId">) { const [b] = v.brandId
 /* everyone whose work appears must be credited, including the voices whose licence asks for it */
 export async function credits(v: Pick<Video, "id" | "script" | "voice" | "lang">) {
   const used = new Set(v.script?.scenes.flatMap(s => s.images.map(i => i.id)) ?? []), rows = used.size ? await db.select().from(images).where(and(eq(images.videoId, v.id), inArray(images.id, [...used]))) : [];
-  const fr = v.lang === "fr", vc = voiceCredit(v.voice), names = [...new Set(rows.filter(r => r.author).map(r => `${r.author}${r.licence ? ` (${r.licence})` : ""}`))];
+  const fr = v.lang === "fr", vc = await voiceCredit(v.voice), names = [...new Set(rows.filter(r => r.author).map(r => `${r.author}${r.licence ? ` (${r.licence})` : ""}`))];
   const short = [names.length ? `Photos : ${names.join(", ")}.` : "", vc ? `${fr ? "Voix de référence" : "Reference voice"} : ${vc}.` : ""].filter(Boolean).join(" ").replace(/ :/g, fr ? " :" : ":");
   const full = [...new Set(rows.filter(r => r.author).map(r => `Photo${fr ? " " : ""}: ${r.author}${r.licence ? `, ${r.licence}` : ""}${r.pageUrl ? `, ${r.pageUrl}` : ""}`))];
   if (vc) full.push(`${fr ? "Voix de référence " : "Reference voice"}: ${vc}`);
