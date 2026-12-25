@@ -16,4 +16,6 @@ ENV HF_HUB_OFFLINE=1
 COPY public/engine /app/engine
 COPY worker/*.py worker/compile.js /app/
 WORKDIR /app
+# load both models once without internet, exactly as a real video does (on the processor here)
+RUN python -c "import voice; voice.load()"
 CMD ["python", "handler.py"]

@@ -1,18 +1,23 @@
 """Voice cloning with Qwen3-TTS, then the exact time of every spoken word with Whisper."""
-import re, tempfile, unicodedata
+import os, re, tempfile, unicodedata
 from difflib import SequenceMatcher
 from pathlib import Path
 import librosa, numpy as np, torch
 from video import fetch
 
-REFS = Path(tempfile.gettempdir()) / "voices"; MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"; LANG = {"fr": "French", "en": "English"}
+REFS = Path(tempfile.gettempdir()) / "voices"; MODEL = os.environ.get("VOICE_MODEL", "Qwen/Qwen3-TTS-12Hz-1.7B-Base"); LANG = {"fr": "French", "en": "English"}
 _tts = _asr = None; _prompt = {}
 def load():
     global _tts, _asr
     if _tts is None:
         from qwen_tts import Qwen3TTSModel
         from faster_whisper import WhisperModel
-        _tts = Qwen3TTSModel.from_pretrained(MODEL, device_map="cuda:0", dtype=torch.bfloat16); _asr = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=6)
+        from huggingface_hub import snapshot_download
+        from transformers import AutoProcessor
+        folder = snapshot_download(MODEL, local_files_only=True)  # by its folder: with its online name, transformers calls the internet at every start
+        _tts = Qwen3TTSModel.from_pretrained(folder, device_map="cuda:0" if torch.cuda.is_available() else "cpu", dtype=torch.bfloat16)
+        _tts.processor = AutoProcessor.from_pretrained(folder)  # opened from a folder, qwen_tts would cut names such as YouTube differently
+        _asr = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=6)
 def learn(voice, ref):
     """The reference recordings are private: they come from the storage with a temporary link and are never part of the image."""
     if not re.fullmatch(r"[a-z]{2,20}", voice): raise ValueError("unknown voice")
