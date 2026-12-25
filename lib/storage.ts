@@ -32,7 +32,8 @@ export async function remove(paths: (string | null | undefined)[]) {
 export async function link(op: "get" | "put", p: string, seconds: number, type?: string): Promise<string> {
   const exp = Date.now() + seconds * 1000; safePath(p);
   if (!useBlob) return `${APP_URL}/api/files/${p}?op=${op}&exp=${exp}&sig=${sign(op, p, exp)}`;
-  const t = await issueSignedToken({ pathname: p, operations: [op], validUntil: exp, ...(type ? { allowedContentTypes: [type], maximumSizeInBytes: 400e6 } : {}) });
+  // Blob works out the type from the file name, and calls .flac "audio/x-flac"
+  const t = await issueSignedToken({ pathname: p, operations: [op], validUntil: exp, ...(type ? { allowedContentTypes: type === "audio/flac" ? [type, "audio/x-flac"] : [type], maximumSizeInBytes: 400e6 } : {}) });
   const r = op === "get" ? await presignUrl(t, { access: "private", operation: "get", pathname: p, validUntil: exp }) : await presignUrl(t, { access: "private", operation: "put", pathname: p, validUntil: exp, allowOverwrite: true });
   return r.presignedUrl;
 }
