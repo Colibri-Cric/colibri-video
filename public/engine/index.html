@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Video engine</title><style>
+@font-face{font-family:A;src:url(font.woff2);font-weight:100 900;font-stretch:62% 125%}
+:root{--brand:#1f6feb;--ink:#121826;--on:#fff;--acc:oklch(from var(--brand) max(l,.76) c h)}
+*{box-sizing:border-box;margin:0}
+html,body{background:var(--ink);overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:var(--ink);font-family:A,sans-serif;color:#fff;font-stretch:88%;transform-origin:0 0}
+.sc{position:absolute;inset:0;overflow:hidden}
+.ph{position:absolute;left:-80px;top:-142px;width:1240px;height:2205px;object-fit:cover;will-change:transform}
+.sh{position:absolute;inset:0}
+/* Safe area: 90 px from the sides, 250 px from the top, nothing below the credit line */
+.box{position:absolute;left:90px;top:270px;width:900px;height:1020px;display:flex;flex-direction:column;gap:34px}
+.mid{justify-content:center}
+.big{font-weight:850;line-height:.95;letter-spacing:-.02em;text-wrap:balance}
+.sub{font-weight:690;font-size:54px;line-height:1.15;text-wrap:pretty}
+.src{font-size:30px;font-weight:560;line-height:1.25;opacity:.92}
+.acc{color:var(--acc)}
+.card{background:var(--ink);display:flex;align-items:center;gap:34px;padding:22px 36px}
+#cap{position:absolute;left:90px;width:900px;top:1330px;text-align:center;font-weight:750;font-size:54px;line-height:1.16}
+#cap span{background:var(--ink);padding:8px 22px;border-radius:10px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#cr{position:absolute;left:90px;width:900px;top:1476px;text-align:center;font-size:23px;font-weight:560}
+#cr span{background:color-mix(in srgb,var(--ink) 74%,transparent);padding:4px 12px;border-radius:6px}
+#brand{position:absolute;left:90px;top:150px;height:76px;display:flex;align-items:center;font-weight:800;font-size:36px}
+#brand img{height:76px;max-width:300px;object-fit:contain;object-position:left}
+#brand.plate{background:#fff;color:var(--ink);padding:8px 16px;border-radius:12px}
+#brand.plate img{height:60px}
+</style></head><body><div id="stage"><div id="r"></div><div id="brand"></div><div id="cap"><span></span></div><div id="cr"><span></span></div></div>
+<script src="geo.js"></script><script src="engine.js"></script></body></html>

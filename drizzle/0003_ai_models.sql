@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "ai_models" jsonb DEFAULT '{}'::jsonb NOT NULL;

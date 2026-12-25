@@ -1,0 +1,1 @@
+export const Avatar = ({ name }: { name: string }) => <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-pick font-semibold text-deep">{name.trim()[0]?.toUpperCase()}</span>;

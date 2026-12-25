@@ -1,0 +1,7 @@
+qwen-tts==0.1.1
+faster-whisper==1.2.1
+runpod==2.5.0
+playwright==1.66.1
+soundfile
+scipy
+requests
