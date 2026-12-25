@@ -76,6 +76,8 @@ export const videos = pgTable("videos", {
   pendingPath: text("pending_path"),
   videoPath: text("video_path"),
   duration: integer("duration"),
+  /* last time the video was finished; kept when its file is deleted */
+  doneAt: at("done_at"),
   expiresAt: at("expires_at"),
   downloadedAt: at("downloaded_at"),
   createdAt: at("created_at").notNull().defaultNow(),

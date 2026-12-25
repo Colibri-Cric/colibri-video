@@ -11,7 +11,7 @@ import { teamHas } from "@/lib/keys";
 import { ui } from "@/lib/locale";
 import { kinds, money, monthName } from "@/lib/text";
 export default async function Page() {
-  await requireAdmin(); const { l, t } = await ui(), m = (d: number) => money(d, l), s = await getSettings(), all = await monthUsage(), has = await teamHas(), K = kinds(t).filter(([k]) => k === "runpod" || all[k] > 0 || has.includes(k)), by = await usageByUser(), people = await db.select().from(user), made = await db.select({ u: videos.userId, p: videos.videoPath }).from(videos).where(gte(videos.createdAt, monthStart()));
+  await requireAdmin(); const { l, t } = await ui(), m = (d: number) => money(d, l), s = await getSettings(), all = await monthUsage(), has = await teamHas(), K = kinds(t).filter(([k]) => k === "runpod" || all[k] > 0 || has.includes(k)), by = await usageByUser(), people = await db.select().from(user), made = await db.select({ u: videos.userId, p: videos.doneAt }).from(videos).where(gte(videos.createdAt, monthStart()));
   const hot = K.filter(([k]) => all[k] >= capOf(s, k) / 100 * .8), row = people.map(p => ({ p, n: made.filter(v => v.u === p.id).length, k: K.map(([k]) => (by.find(x => x.userId === p.id && x.kind === k)?.n ?? 0) / 1e6) })).map(r => ({ ...r, sum: r.k.reduce((a, b) => a + b, 0) })).sort((a, b) => b.sum - a.sum);
   const top = Math.max(.01, ...row.map(r => r.sum));
   return <><h1>{t("Vue d’ensemble", "Overview")}</h1><p className="mt-1 text-soft">{t(`En ${monthName(l)} : ${made.length} vidéo${made.length > 1 ? "s" : ""} en tout, dont ${made.filter(v => v.p).length} terminée${made.filter(v => v.p).length > 1 ? "s" : ""}.`, `In ${monthName(l)}: ${made.length} video${made.length === 1 ? "" : "s"} in all, ${made.filter(v => v.p).length} finished.`)}</p>

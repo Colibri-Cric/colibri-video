@@ -116,7 +116,7 @@ export async function sync(v: Video): Promise<Video> {
   await settle(v.usageId, (j.executionTime ?? 0) / 1000 * RUNPOD_RATE, { ms: j.executionTime, status: j.status });
   const out = j.output as Out | undefined;
   if (j.status !== "COMPLETED" || !out?.duration || !out.timing) { console.error("render failed", v.id, j.status, String(out?.failed ?? j.error ?? "").slice(0, 900)); if (j.status === "COMPLETED" && out?.timing && Object.keys(out.timing).length) await keepVoice(v, out.timing); await endFailed(v); return reload(v) }
-  const days = (await getSettings()).keepDays, [won] = await db.update(videos).set({ status: "done", step: "", progress: 100, error: null, videoPath: v.pendingPath, pendingPath: null, duration: Math.round(out.duration), timing: out.timing, expiresAt: new Date(Date.now() + days * 864e5), downloadedAt: null }).where(mine).returning();
+  const days = (await getSettings()).keepDays, [won] = await db.update(videos).set({ status: "done", step: "", progress: 100, error: null, videoPath: v.pendingPath, pendingPath: null, duration: Math.round(out.duration), doneAt: new Date(), timing: out.timing, expiresAt: new Date(Date.now() + days * 864e5), downloadedAt: null }).where(mine).returning();
   if (won) { const keep = new Set(Object.values(out.timing).map(t => t.path)); await remove([v.videoPath, ...Object.values(v.timing).map(t => t.path).filter(p => !keep.has(p))]).catch(e => console.warn("cleanup", e.message)) }
   return reload(v);
 }
