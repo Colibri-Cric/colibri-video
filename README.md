@@ -16,7 +16,7 @@ Never put a key in GitHub or in a chat. AI keys are typed in the app itself (ste
 **1. GitHub.** The code is in a public repository. The voices are recordings of real people, so they are **not** in it: they stay in the folder `voices-private` (`ref`: the recordings and their text, `sample`: what people hear when choosing), which Git ignores, in the app's private storage, and, copied by the app every day, in the database. The list of voices is the `voices` table. Never add them, a key, or a finished video to GitHub.
 
 **2. Runpod, the voice and the video.** In Settings > Connections, connect GitHub. Then Serverless > New Endpoint > Import Git Repository, choose the repository.
-Dockerfile path: `worker/Dockerfile` (build context, if asked: `/`). Endpoint type: Queue. Graphics card: 24 GB. Active workers: 0. Max workers: 1 or 2. Execution timeout: 1800 seconds.
+Dockerfile path: `worker/Dockerfile` (build context, if asked: `/`). Endpoint type: Queue. Graphics card: 16 GB (the cheapest; the voice model needs about 5 GB). If you choose another one, set `RUNPOD_PRICE_PER_HOUR`. Active workers: 0. Max workers: 1 or 2. Execution timeout: 1800 seconds.
 The image holds no voice: each job gets a temporary link to the one it needs. Runpod stops a build after 30 minutes; if that happens, build the image elsewhere and give Runpod the image. A later change to the worker needs a new release in GitHub.
 Note the endpoint id. Then in Settings > API Keys, create a key limited to this endpoint.
 
@@ -29,7 +29,7 @@ Note the endpoint id. Then in Settings > API Keys, create a key limited to this 
 | `CRON_SECRET` | another long random text |
 | `SETUP_CODE` | a code of at least 12 characters, used once |
 | `RUNPOD_API_KEY`, `RUNPOD_ENDPOINT_ID` | from step 2 |
-| `RUNPOD_PRICE_PER_HOUR` | price of the chosen card, 0.75 when nothing is given |
+| `RUNPOD_PRICE_PER_HOUR` | price of the chosen card, 0.58 (16 GB) when nothing is given |
 
 Neon and Blob add their own values. Deploy again after changing a value. The tables are created during deployment.
 Then send the voices to the private storage, from the computer that has them: in an empty folder, `vercel link`, then `vercel env run -e production -- node <path of this folder>/scripts/voices.mjs`.
