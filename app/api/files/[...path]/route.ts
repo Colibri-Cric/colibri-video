@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { videos } from "@/lib/db/app-schema";
 import { checkSig, link, open, safePath, save, useBlob } from "@/lib/storage";
 
-const TYPE: Record<string, string> = { jpg: "image/jpeg", png: "image/png", mp4: "video/mp4", flac: "audio/flac", mp3: "audio/mpeg" };
+const TYPE: Record<string, string> = { jpg: "image/jpeg", png: "image/png", mp4: "video/mp4", flac: "audio/flac", mp3: "audio/mpeg", wav: "audio/wav" };
 type C = RouteContext<"/api/files/[...path]">;
 const no = (s = 404) => new Response(null, { status: s });
 /* Photos, logos and voice samples: any signed-in team member. Finished videos: their owner or an administrator. */

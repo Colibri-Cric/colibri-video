@@ -115,6 +115,9 @@ export const voices = pgTable("voices", {
   langs: jsonb("langs").$type<Lang[]>().notNull(),
   credit: text("credit"),
   rank: integer("rank").notNull().default(100),
+  ext: text("ext").notNull().default("mp3"), // format of the sample
+  addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }), // who confirmed that the person agreed
+  createdAt: at("created_at").notNull().defaultNow(),
 });
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 /* safety copy of the recordings; the app reads them from the private storage */

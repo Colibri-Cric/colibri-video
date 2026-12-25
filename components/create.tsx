@@ -37,7 +37,7 @@ export function Create({ brands, house, note, cost, voices: everyVoice, children
       await startScript(r.id); router.push(`/v/${r.id}`); // a refusal (budget, key) is shown on the video's page, with a retry button
     } catch { setErr(errText("other", t)); setBusy("") }
   }
-  const listen = (id: string) => { const a = audio.current!; if (playing === id) { a.pause(); return } a.src = `/api/files/sample/${id}-${d.lang}.mp3`; a.play().then(() => setPlaying(id), () => setPlaying("")) };
+  const listen = (id: string) => { const a = audio.current!; if (playing === id) { a.pause(); return } a.src = `/api/files/sample/${id}-${d.lang}.${voices.find(v => v.id === id)?.ext}`; a.play().then(() => setPlaying(id), () => setPlaying("")) };
   const len = (n: number) => n === 60 ? "1 min" : n % 60 ? `${Math.floor(n / 60)} min ${n % 60}` : `${n / 60} min`;
   const pick = (x: Partial<typeof d>) => { up(x); setOpen("") }, AUD = { cameroon: t("Cameroun", "Cameroon"), africa: t("Afrique", "Africa"), diaspora: t("Diaspora", "Diaspora") }, LG = { fr: "Français", en: "English" };
   const says = (a: string, b: string) => <span><span className="block font-medium leading-tight">{a}</span><span className="hint block leading-tight">{b}</span></span>, voicesIn = (x: Lang) => everyVoice.filter(v => v.langs.includes(x)).length;

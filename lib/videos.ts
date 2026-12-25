@@ -11,7 +11,7 @@ import { choose } from "./keys";
 import * as runpod from "./runpod";
 import { needsContactCheck, type Lang, type Scene, type SceneImage, type Script, type ScriptEdit, type Timing } from "./script";
 import { link, newId, remove } from "./storage";
-import { voiceCredit } from "./voices";
+import { backupVoices, voiceCredit, voiceOk } from "./voices";
 import type { User } from "./auth";
 import type { z } from "zod";
 
@@ -84,6 +84,7 @@ export async function saveEdit(v: Video, e: z.infer<typeof ScriptEdit>): Promise
 export async function startRender(id: string, u: User) {
   const v = await getVideo(id, u); if (!v?.script) throw new Stop("other"); const script = v.script;
   if (!runpod.workerReady()) throw new Stop("worker");
+  if (!await voiceOk(v.voice, v.lang as Lang)) throw new Stop("voice");
   if (needsContactCheck(script) && !script.contactsChecked) throw new Stop("contacts");
   const built = await docFor(v); if (built.doc.end > MAX) throw new Stop("long");
   const [claimed] = await db.update(videos).set({ status: "queued", step: "queue", progress: 0, error: null, jobId: null }).where(and(eq(videos.id, id), inArray(videos.status, ["review", "done", "failed"]))).returning();
@@ -137,7 +138,7 @@ export async function daily() {
   for (const v of await db.select().from(videos).where(inArray(videos.status, ["queued", "rendering", "researching"]))) await sync(v).catch(e => console.error("sync", v.id, e.message));
   const old = await db.select().from(videos).where(and(isNotNull(videos.expiresAt), lt(videos.expiresAt, new Date()), inArray(videos.status, ["done", "review", "failed"]))); let n = 0;
   for (const v of old) try { await deleteFiles(v); n++ } catch (e) { console.error("delete", v.id, (e as Error).message) }
-  return { deleted: n };
+  return { deleted: n, voicesCopied: await backupVoices() };
 }
 export const openJobs = (jobId: string) => db.select().from(videos).where(eq(videos.jobId, jobId));
 export const costOf = async (id: string) => (await db.select({ cost: usage.cost, kind: usage.kind }).from(usage).where(eq(usage.videoId, id))).reduce((a, r) => { a[r.kind === "runpod" ? "video" : "ai"] += r.cost / 1e6; return a }, { ai: 0, video: 0 });

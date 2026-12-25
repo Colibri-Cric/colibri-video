@@ -13,7 +13,7 @@ Create, check the script, download. Nothing is made before a person has checked 
 
 Never put a key in GitHub or in a chat. AI keys are typed in the app itself (step 5); the others go only into the two settings pages named below.
 
-**1. GitHub.** The code is in a public repository. The voices are recordings of real people, so they are **not** in it: they stay in the folder `voices-private` (`ref`: the recordings and their text, `sample`: what people hear when choosing), which Git ignores, in the app's private storage, and as a safety copy in the database. The list of voices is the `voices` table. Never add them, a key, or a finished video to GitHub.
+**1. GitHub.** The code is in a public repository. The voices are recordings of real people, so they are **not** in it: they stay in the folder `voices-private` (`ref`: the recordings and their text, `sample`: what people hear when choosing), which Git ignores, in the app's private storage, and, copied by the app every day, in the database. The list of voices is the `voices` table. Never add them, a key, or a finished video to GitHub.
 
 **2. Runpod, the voice and the video.** In Settings > Connections, connect GitHub. Then Serverless > New Endpoint > Import Git Repository, choose the repository.
 Dockerfile path: `worker/Dockerfile` (build context, if asked: `/`). Endpoint type: Queue. Graphics card: 24 GB. Active workers: 0. Max workers: 1 or 2. Execution timeout: 1800 seconds.
@@ -32,7 +32,7 @@ Note the endpoint id. Then in Settings > API Keys, create a key limited to this 
 | `RUNPOD_PRICE_PER_HOUR` | price of the chosen card, 0.75 when nothing is given |
 
 Neon and Blob add their own values. Deploy again after changing a value. The tables are created during deployment.
-Then send the voices to the private storage, from the computer that has them: `vercel link`, then `vercel env run -e production -- node scripts/voices.mjs`.
+Then send the voices to the private storage, from the computer that has them: in an empty folder, `vercel link`, then `vercel env run -e production -- node <path of this folder>/scripts/voices.mjs`.
 
 **4. First login.** Open `/setup`, type the setup code, create the administrator. Then invite the others in Administration, People: the app gives a link to send, no email leaves the app.
 

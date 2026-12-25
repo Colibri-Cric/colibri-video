@@ -18,7 +18,7 @@ import { addFound, addUpload, type Found } from "@/lib/photos";
 import { ScriptEdit, type SceneImage } from "@/lib/script";
 import { newId, remove, save } from "@/lib/storage";
 import { beginScript, deleteAll, deleteFiles, getVideo, saveEdit, startRender, Stop, stopRender } from "@/lib/videos";
-import { voiceOk } from "@/lib/voices";
+import { addVoice, dropVoice, voiceOk } from "@/lib/voices";
 
 type R<X = object> = ({ ok: true } & X) | { ok: false; error: string };
 const bad = (e: unknown): { ok: false; error: string } => { if (!(e instanceof Stop)) console.error(e); return { ok: false, error: e instanceof Stop ? e.code : "other" } };
@@ -90,6 +90,16 @@ export async function saveBrand(f: FormData): Promise<R<{ id: string; color: str
   } catch (e) { return bad(e) }
 }
 export async function deleteBrand(id: string) { await requireUser(); const [b] = await db.delete(brands).where(eq(brands.id, id)).returning(); if (b) await remove([b.logoPath]); revalidatePath("/brands") }
+
+/* ---------- voices, administrators only ---------- */
+const NewVoice = z.object({ name: z.string().trim().min(2).max(40), woman: z.boolean(), fr: z.string().trim().min(2).max(40), en: z.string().trim().min(2).max(40), langs: z.array(z.enum(["fr", "en"])).min(1).max(2), text: z.string().trim().min(40).max(900), agreed: z.literal(true) });
+export async function saveVoice(f: FormData): Promise<R> {
+  const u = await requireAdmin(), g = (k: string) => String(f.get(k) ?? ""), p = NewVoice.safeParse({ name: g("name"), woman: g("woman") === "1", fr: g("place"), en: g("placeEn") || g("place"), langs: f.getAll("langs"), text: g("text"), agreed: g("agreed") === "on" }), file = f.get("wav");
+  if (!p.success || !(file instanceof File)) return { ok: false, error: "other" };
+  const b = Buffer.from(await file.arrayBuffer()), sec = (b.length - 44) / 48000; if (b.toString("latin1", 0, 4) !== "RIFF" || b.toString("latin1", 8, 12) !== "WAVE" || b.readUInt32LE(24) !== 24000 || sec < 8 || sec > 30.5) return { ok: false, error: "sound" };
+  try { const { name, woman, fr, en, langs, text } = p.data; await addVoice({ name, woman, fr, en, langs, text, wav: b, by: u.id }); revalidatePath("/", "layout"); return { ok: true } } catch (e) { return bad(e) }
+}
+export async function deleteVoice(id: string): Promise<R> { await requireAdmin(); try { const ok = await dropVoice(id); revalidatePath("/", "layout"); return ok ? { ok } : { ok: false, error: "lastvoice" } } catch (e) { return bad(e) } }
 
 /* ---------- team, administrators only ---------- */
 export async function invite(email: string, name: string, role: string, teamKeys: boolean): Promise<R<{ link: string }>> {
