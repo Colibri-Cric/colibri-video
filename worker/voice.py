@@ -1,8 +1,8 @@
 """Voice cloning with Qwen3-TTS, then the exact time of every spoken word with Whisper."""
-import os, re, tempfile, unicodedata
-from difflib import SequenceMatcher
+import os, re, tempfile
 from pathlib import Path
 import librosa, numpy as np, torch
+from match import closeness, flat
 from video import fetch
 
 REFS = Path(tempfile.gettempdir()) / "voices"; MODEL = os.environ.get("VOICE_MODEL", "Qwen/Qwen3-TTS-12Hz-1.7B-Base"); LANG = {"fr": "French", "en": "English"}
@@ -29,7 +29,6 @@ def prompt(voice):
         if not re.fullmatch(r"[a-z]{2,20}", voice) or not (REFS / f"{voice}.wav").exists(): raise ValueError("unknown voice")
         y, sr = librosa.load(REFS / f"{voice}.wav", sr=24000); y, _ = librosa.effects.trim(y, top_db=35); _prompt[voice] = _tts.create_voice_clone_prompt(ref_audio=(y, sr), ref_text=(REFS / f"{voice}.txt").read_text(encoding="utf8").strip())
     return _prompt[voice]
-flat = lambda s: re.sub(r"[\W_]", "", unicodedata.normalize("NFD", s.lower()).encode("ascii", "ignore").decode())
 def words(y, lang):
     s, _ = _asr.transcribe(librosa.resample(y, orig_sr=24000, target_sr=16000), language=lang, word_timestamps=True, beam_size=3)
     return [[w.word.strip(), round(float(w.start), 3), round(float(w.end), 3)] for g in s for w in g.words]
@@ -39,8 +38,8 @@ def speak(text, voice, lang):
     for seed in (7, 11, 23, 42):
         torch.manual_seed(seed); torch.cuda.manual_seed_all(seed)
         w, sr = _tts.generate_voice_clone(text=text, language=LANG[lang], voice_clone_prompt=p, max_new_tokens=min(1500, 120 + len(text) * 2)); y = np.asarray(w[0], dtype=np.float32); y = librosa.resample(y, orig_sr=sr, target_sr=24000) if sr != 24000 else y
-        y, _ = librosa.effects.trim(y, top_db=38); W = words(y, lang); a, b = flat(text), flat("".join(x[0] for x in W)); pace = len(a) / max(.1, len(y) / 24000)
-        score = SequenceMatcher(None, a, b, autojunk=False).ratio() - (.2 if not 8 < pace < 22 else 0) - (.2 if not W else 0)
+        y, _ = librosa.effects.trim(y, top_db=38); W = words(y, lang); a = flat(text); pace = len(a) / max(.1, len(y) / 24000)
+        score = closeness(text, " ".join(x[0] for x in W), lang) - (.2 if not 8 < pace < 22 else 0) - (.2 if not W else 0)
         if best is None or score > best[0]: best = (score, y, W)
         if score > .82: break
     print(f"voice {len(y) / 24000:.1f}s, match {best[0]:.2f}, seed {seed}", flush=True)
