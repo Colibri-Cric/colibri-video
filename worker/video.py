@@ -1,5 +1,5 @@
 """Pictures, music and assembly. No voice model here, so this part also runs on an ordinary computer."""
-import functools, http.server, json, os, re, shutil, subprocess, threading, time, urllib.parse
+import functools, http.server, json, multiprocessing, os, re, shutil, subprocess, threading, time, urllib.parse
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 import numpy as np, requests, soundfile as sf
@@ -100,8 +100,8 @@ def make(job, inp, timing, voices, tell):
         if not r["real"]: raise RuntimeError("the voice does not match the script")
         S = inp["compile"]["script"]["scenes"]; late = [r["starts"][i] for i, s in enumerate(S) if s["kind"] in ("steps", "contacts", "cta") and r["starts"][i] > end * .4]
         mix(voices, r["starts"], end, late[0] if late else end * .65, job / "mix.wav")
-        total = int(end * FPS); n = max(1, min(int(os.environ.get("RENDER_WORKERS", 0)) or (os.cpu_count() or 2), 12)); size = max(60, -(-total // (n * 3))); cuts = [(a, min(total, a + size)) for a in range(0, total, size)]; done = 0; tell("frames", 0)
-        with ProcessPoolExecutor(n) as ex:
+        total = int(end * FPS); n = max(1, min(int(os.environ.get("RENDER_WORKERS") or os.environ.get("RUNPOD_CPU_COUNT") or 0) or (os.cpu_count() or 2), 12)); size = max(60, -(-total // (n * 3))); cuts = [(a, min(total, a + size)) for a in range(0, total, size)]; done = 0; tell("frames", 0)
+        with ProcessPoolExecutor(n, mp_context=multiprocessing.get_context("spawn")) as ex:
             fs = [ex.submit(chunk, base, doc, a, z, str(job / f"c{i:03}.mp4")) for i, (a, z) in enumerate(cuts)]
             for f in as_completed(fs): done += f.result(); tell("frames", round(done / total * 97))
         (job / "list.txt").write_text("".join(f"file 'c{i:03}.mp4'\n" for i in range(len(cuts))))

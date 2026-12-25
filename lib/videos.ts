@@ -102,7 +102,7 @@ export async function startRender(id: string, u: User) {
     if (!(e instanceof BudgetError)) console.error("render not started", (e as Error).message); throw new Stop(e instanceof BudgetError ? codeOf(e) : "render");
   }
 }
-type Out = { duration: number; timing: Record<string, Timing> };
+type Out = { duration?: number; timing: Record<string, Timing>; failed?: string };
 /* asks the video service where a job stands. Called while someone watches the page, by its callback, and once a day. */
 export async function sync(v: Video): Promise<Video> {
   const age = Date.now() - v.updatedAt.getTime();
@@ -115,12 +115,18 @@ export async function sync(v: Video): Promise<Video> {
   if (j.status === "IN_PROGRESS") { const o = (typeof j.output === "object" && j.output ? j.output : {}) as { step?: string; progress?: number }; const step = o.step && /^\w{1,12}$/.test(o.step) ? o.step : v.step === "queue" ? "voice" : v.step, progress = Math.max(v.progress, Math.min(99, Math.round(Number(o.progress) || 0))); if (v.status !== "rendering" || step !== v.step || progress !== v.progress) await db.update(videos).set({ status: "rendering", step, progress }).where(mine); return reload(v) }
   await settle(v.usageId, (j.executionTime ?? 0) / 1000 * RUNPOD_RATE, { ms: j.executionTime, status: j.status });
   const out = j.output as Out | undefined;
-  if (j.status !== "COMPLETED" || !out?.duration || !out.timing) { console.error("render failed", v.id, j.status, String(j.error ?? "").slice(0, 400)); await endFailed(v); return reload(v) }
+  if (j.status !== "COMPLETED" || !out?.duration || !out.timing) { console.error("render failed", v.id, j.status, String(out?.failed ?? j.error ?? "").slice(0, 900)); if (j.status === "COMPLETED" && out?.timing && Object.keys(out.timing).length) await keepVoice(v, out.timing); await endFailed(v); return reload(v) }
   const days = (await getSettings()).keepDays, [won] = await db.update(videos).set({ status: "done", step: "", progress: 100, error: null, videoPath: v.pendingPath, pendingPath: null, duration: Math.round(out.duration), timing: out.timing, expiresAt: new Date(Date.now() + days * 864e5), downloadedAt: null }).where(mine).returning();
   if (won) { const keep = new Set(Object.values(out.timing).map(t => t.path)); await remove([v.videoPath, ...Object.values(v.timing).map(t => t.path).filter(p => !keep.has(p))]).catch(e => console.warn("cleanup", e.message)) }
   return reload(v);
 }
 const reload = async (v: Video) => (await db.select().from(videos).where(eq(videos.id, v.id)))[0] ?? v;
+/* recordings made before the failure are kept: the next try reuses them at no cost */
+async function keepVoice(v: Video, made: Record<string, Timing>) {
+  const timing = { ...v.timing, ...made }, keep = new Set(Object.values(timing).map(t => t.path));
+  const [ok] = await db.update(videos).set({ timing }).where(and(eq(videos.id, v.id), eq(videos.jobId, v.jobId!), inArray(videos.status, ["queued", "rendering"]))).returning();
+  if (ok) await remove(Object.values(v.timing).map(t => t.path).filter(p => !keep.has(p))).catch(e => console.warn("cleanup", e.message));
+}
 const endFailed = async (v: Video) => { await fail(v.id, "render", v.videoPath ? "done" : "review"); await remove([v.pendingPath]).catch(() => {}) };
 export async function stopRender(v: Video) { if (v.jobId && ["queued", "rendering"].includes(v.status)) { await runpod.cancel(v.jobId).catch(() => {}); return sync(v) } return v }
 

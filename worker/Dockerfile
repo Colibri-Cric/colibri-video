@@ -18,4 +18,6 @@ COPY worker/*.py worker/compile.js /app/
 WORKDIR /app
 # load both models once without internet, exactly as a real video does (on the processor here)
 RUN python -c "import voice; voice.load()"
+# make a whole short video, with a tone instead of a voice
+RUN python check.py
 CMD ["python", "handler.py"]
