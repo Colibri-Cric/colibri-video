@@ -1,0 +1,1 @@
+ALTER TABLE "videos" ADD COLUMN "speed" integer DEFAULT 100 NOT NULL;

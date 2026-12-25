@@ -50,7 +50,11 @@ export const SceneEdit = z.object({
   value: z.number().finite(),
   images: z.array(z.string().max(60)).max(4),
 });
-export const ScriptEdit = z.object({ scenes: z.array(SceneEdit).min(1).max(30), caption: z.string().max(3000), hashtags: z.array(z.string().max(60)).max(20), contactsChecked: z.boolean() });
+/* how fast the voice reads, in percent. The recording is always made at 100 and stretched afterwards, so a change costs no new voice. */
+export const SPEEDS = { slow: 90, normal: 100, fast: 110 } as const;
+export const Speed = z.union([z.literal(90), z.literal(100), z.literal(110)]);
+export type Speed = z.infer<typeof Speed>;
+export const ScriptEdit = z.object({ speed: Speed.optional(), scenes: z.array(SceneEdit).min(1).max(30), caption: z.string().max(3000), hashtags: z.array(z.string().max(60)).max(20), contactsChecked: z.boolean() });
 
 export const CTA: Record<Lang, string> = {
   fr: "Si cette vidéo vous a été utile, suivez-nous, aimez et partagez. Cela nous aide à continuer ce travail.",

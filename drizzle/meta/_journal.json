@@ -43,6 +43,13 @@
       "when": 1798169015765,
       "tag": "0005_voice_details",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798214283151,
+      "tag": "0006_voice_speed",
+      "breakpoints": true
     }
   ]
 }

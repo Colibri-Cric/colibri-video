@@ -40,7 +40,7 @@ export async function credits(v: Pick<Video, "id" | "script" | "voice" | "lang">
 }
 export async function docFor(v: Video) {
   if (!v.script) throw new Stop("other"); const b = await brandOf(v);
-  return buildDoc({ script: v.script, lang: v.lang as Lang, voice: v.voice, sources: v.sources, brand: b, timing: v.timing, url: p => p, authors: (await credits(v)).short });
+  return buildDoc({ script: v.script, lang: v.lang as Lang, voice: v.voice, sources: v.sources, brand: b, timing: v.timing, url: p => p, authors: (await credits(v)).short, speed: v.speed });
 }
 
 /* ---------- 1. research and script ---------- */
@@ -56,7 +56,7 @@ export async function beginScript(v: Video): Promise<() => Promise<void>> {
   return async () => {
     const m: Meter = { dollars: 0, calls: [] }, step = async (s: string) => { await db.update(videos).set({ step: s }).where(eq(videos.id, v.id)) };
     try {
-      const { script, sources } = await writeScript(who, { domain: v.domain, title: v.title, audience: v.audience, lang: v.lang as Lang, seconds: v.seconds, details: v.details }, m, step);
+      const { script, sources } = await writeScript(who, { domain: v.domain, title: v.title, audience: v.audience, lang: v.lang as Lang, seconds: v.seconds, speed: v.speed, details: v.details }, m, step);
       await step("photos");
       const mine = await db.select().from(images).where(and(eq(images.videoId, v.id), eq(images.uploaded, true)));
       if (mine.length) await matchUploads(who, script, mine, m).catch(e => console.warn("uploads not placed", e.message));
@@ -77,7 +77,7 @@ export async function saveEdit(v: Video, e: z.infer<typeof ScriptEdit>): Promise
     return [{ ...s, text: x.text.replace(/\s+/g, " "), headline: x.headline, sub: x.sub, note: x.note, value: x.value, items, images: imgs, warning: x.text === s.text ? s.warning : undefined }] });
   if (!scenes.length) throw new Stop("other");
   const script = { ...v.script, scenes, caption: e.caption, hashtags: e.hashtags, contactsChecked: e.contactsChecked };
-  await db.update(videos).set({ script }).where(eq(videos.id, v.id)); return script;
+  await db.update(videos).set({ script, ...(e.speed ? { speed: e.speed } : {}) }).where(eq(videos.id, v.id)); return script;
 }
 
 /* ---------- 3. voice and video ---------- */
@@ -95,7 +95,7 @@ export async function startRender(id: string, u: User) {
     const lang = v.lang as Lang, out = `video/${newId()}.mp4`, H = 3 * 3600, files: Record<string, string> = {}, b = await brandOf(v);
     for (const p of new Set([...script.scenes.flatMap(s => s.images.map(i => i.path)), b.logo].filter(Boolean))) files[p] = await link("get", p, H);
     const list = await Promise.all(parts(script, lang, v.voice).map(async p => { const m = v.timing[p.id]; if (m && m.key === p.key) return { id: p.id, key: p.key, say: p.say, cached: { url: await link("get", m.path, H), path: m.path, dur: m.dur, words: m.words } }; const path = `audio/${newId()}.flac`; return { id: p.id, key: p.key, say: p.say, path, put: await link("put", path, H, "audio/flac") } }));
-    const job = await runpod.run({ lang, voice: v.voice, ref: { wav: await link("get", `ref/${v.voice}.wav`, H), txt: await link("get", `ref/${v.voice}.txt`, H) }, parts: list, compile: { script, lang, voice: v.voice, sources: v.sources, brand: b, authors: (await credits(v)).short }, files, out: await link("put", out, H, "video/mp4") }, callback());
+    const job = await runpod.run({ lang, voice: v.voice, ref: { wav: await link("get", `ref/${v.voice}.wav`, H), txt: await link("get", `ref/${v.voice}.txt`, H) }, parts: list, compile: { script, lang, voice: v.voice, sources: v.sources, brand: b, authors: (await credits(v)).short, speed: v.speed }, files, out: await link("put", out, H, "video/mp4") }, callback());
     await db.update(videos).set({ jobId: job.id, usageId: hold, pendingPath: out }).where(eq(videos.id, id));
   } catch (e) {
     if (hold) await settle(hold, 0, { error: "not started" }); await db.update(videos).set({ status: back, step: "" }).where(eq(videos.id, id));

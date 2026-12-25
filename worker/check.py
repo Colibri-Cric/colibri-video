@@ -2,7 +2,7 @@
 import asyncio, http.server, subprocess, tempfile, threading, time
 from pathlib import Path
 from types import SimpleNamespace
-import sys, dev, video
+import sys, dev, video, numpy as np
 sys.modules["voice"] = SimpleNamespace(learn=lambda *a: None, speak=dev.tone)  # the real voice is checked on its own
 import handler, runpod
 from runpod.serverless.modules.rp_job import run_job
@@ -14,7 +14,7 @@ SCRIPT = {"sensitive": False, "pronunciation": [], "caption": "", "hashtags": []
     scene("s1", "hook", "Voici un essai très court, déjà animé.", headline="Un essai très court", accent="essai", images=[{"id": "a", "path": "img/a.jpg", "credit": "Essai", "fx": .5, "fy": .4}]),
     scene("s2", "map", "La carte montre deux pays voisins.", headline="Deux pays", countries=["Cameroon", "Chad"], items=[{"label": "Yaoundé", "lat": 3.87, "lon": 11.52, "cue": "La carte"}]),
     scene("cta", "cta", "Merci et suivez-nous.", items=[{"cue": "suivez-nous"}])]}
-COMP = {"script": SCRIPT, "lang": "fr", "voice": "essai", "sources": [], "brand": {"name": "Colibri & Co", "color": "#1f6feb", "logo": ""}, "authors": ""}
+COMP = {"script": SCRIPT, "lang": "fr", "voice": "essai", "sources": [], "brand": {"name": "Colibri & Co", "color": "#1f6feb", "logo": ""}, "authors": "", "speed": 90}
 GOT = {}
 class Store(http.server.BaseHTTPRequestHandler):
     def do_GET(self): b = GOT[self.path]; self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
@@ -35,6 +35,9 @@ if __name__ == "__main__":
         def tell(_, x): steps.append(x["step"]); print(round(time.time() - t0), x, flush=True)
         runpod.serverless.progress_update = tell
         def go(): r = asyncio.run(run_job(handler.handler, {"id": "check", "input": inp})); assert "output" in r, r; return r["output"]
+        n = 24000; tone = np.sin(2 * np.pi * 220 * np.arange(n * 2) / n) * .3  # two seconds at 220 Hz
+        for k in (.9, 1.1):
+            y, _ = video.stretch(t, [(tone, n)], k)[0]; hz = np.abs(np.fft.rfft(y)).argmax() * n / len(y); assert abs(len(y) / n - 2 / k) < .06 and abs(hz - 220) < 4, (k, len(y) / n, hz)
         r = go(); assert r.get("duration", 0) > 3, r.get("failed"); assert len(r["timing"]) == 3
         (t / "o.mp4").write_bytes(GOT["/out.mp4"]); err = subprocess.run([video.FFMPEG, "-v", "error", "-i", str(t / "o.mp4"), "-f", "null", "-"], capture_output=True, text=True).stderr
         assert len(GOT["/out.mp4"]) > 50_000 and not err, err; assert "upload" in steps

@@ -29,13 +29,13 @@ export function locate(f: number, dur: number, words?: Timing["words"]): number 
   return words[i][1] + (words[i][2] - words[i][1]) * Math.min(1, n[i] ? x / n[i] : 0);
 }
 type Img = { id: string; path: string; credit: string; fx: number; fy: number };
-export function buildDoc(o: { script: Script; lang: Lang; voice: string; sources: Source[]; brand: { name: string; color: string; logo: string }; timing: Record<string, Timing>; url: (p: string) => string; authors: string }) {
-  const P = parts(o.script, o.lang, o.voice), scenes: Record<string, unknown>[] = [], caps: [number, number, string][] = []; let t = .25, real = true;
+export function buildDoc(o: { script: Script; lang: Lang; voice: string; sources: Source[]; brand: { name: string; color: string; logo: string }; timing: Record<string, Timing>; url: (p: string) => string; authors: string; speed?: number }) {
+  const P = parts(o.script, o.lang, o.voice), scenes: Record<string, unknown>[] = [], caps: [number, number, string][] = []; let t = .25, real = true; const k = (o.speed ?? 100) / 100;
   const starts: number[] = [], durs: number[] = [];
-  o.script.scenes.forEach((s, i) => { const m = o.timing[s.id], ok = m && m.key === P[i].key; if (!ok) real = false; const d = ok ? m.dur : Math.max(1.2, weight(P[i].say) / RATE + .12 * P[i].caps.length); starts.push(t); durs.push(d); t += d + pause(s) });
+  o.script.scenes.forEach((s, i) => { const m = o.timing[s.id], ok = m && m.key === P[i].key; if (!ok) real = false; const d = (ok ? m.dur : Math.max(1.2, weight(P[i].say) / RATE + .12 * P[i].caps.length)) / k; starts.push(t); durs.push(d); t += d + pause(s) });
   const end = t + LAST;
   o.script.scenes.forEach((s, i) => {
-    const p = P[i], m = o.timing[s.id], W = m && m.key === p.key ? m.words : undefined, at = (f: number) => +(starts[i] + locate(f, durs[i], W)).toFixed(3);
+    const p = P[i], m = o.timing[s.id], W = m && m.key === p.key ? m.words.map(([w, a, b]) => [w, a / k, b / k] as [string, number, number]) : undefined, at = (f: number) => +(starts[i] + locate(f, durs[i], W)).toFixed(3);
     p.caps.forEach(([x, a], k) => caps.push([at(a), k + 1 < p.caps.length ? at(p.caps[k + 1][1]) : +(starts[i] + durs[i] + .15).toFixed(3), x]));
     scenes.push({ kind: s.kind, s: i ? +(starts[i] - .15).toFixed(3) : 0, e: +((i + 1 < starts.length ? starts[i + 1] - .15 : starts[i] + durs[i] + .25)).toFixed(3), headline: s.headline, accent: s.accent, sub: s.sub, note: s.note, value: s.value, unit: s.unit, countries: s.countries,
       items: s.items.map((x, k) => ({ label: x.label, detail: x.detail, value: x.value, unit: x.unit, icon: x.icon, lat: x.lat, lon: x.lon, ...(p.cues[k] === null ? {} : { t: at(p.cues[k]!) }) })),

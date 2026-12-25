@@ -89,6 +89,14 @@ def mix(voices, starts, end, turn, out):
     m = music(end, turn)[:len(v)]; e = np.convolve(np.abs(v[::480]), np.ones(40) / 40, "same"); duck = np.interp(np.arange(len(v)) / SR, np.arange(len(e)) * .01, 1 - .5 * np.clip(e / .05, 0, 1))
     x = (v + m * duck * .32)[:int(end * SR)]; sf.write(out, x * .7 / max(np.abs(x).max(), 1e-6), SR)
 
+def stretch(job, voices, k):
+    """Reads faster (k > 1) or slower, at the same pitch."""
+    if abs(k - 1) < .001: return voices
+    out = []
+    for i, (y, r) in enumerate(voices):
+        a, b = job / f"p{i}.wav", job / f"q{i}.wav"; sf.write(a, y, r); subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(a), "-af", f"atempo={k}", str(b)], check=True); out.append(sf.read(b))
+    return out
+
 def make(job, inp, timing, voices, tell):
     """job: work folder. timing: what the app needs back. voices: [(samples, rate)] in scene order."""
     urls = {}; (job / "img").mkdir(exist_ok=True)
@@ -99,7 +107,7 @@ def make(job, inp, timing, voices, tell):
         r = plan(base, inp["compile"], timing, urls); doc, end = r["doc"], r["doc"]["end"]
         if not r["real"]: raise RuntimeError("the voice does not match the script")
         S = inp["compile"]["script"]["scenes"]; late = [r["starts"][i] for i, s in enumerate(S) if s["kind"] in ("steps", "contacts", "cta") and r["starts"][i] > end * .4]
-        mix(voices, r["starts"], end, late[0] if late else end * .65, job / "mix.wav")
+        mix(stretch(job, voices, inp["compile"].get("speed", 100) / 100), r["starts"], end, late[0] if late else end * .65, job / "mix.wav")
         total = int(end * FPS); n = max(1, min(int(os.environ.get("RENDER_WORKERS") or os.environ.get("RUNPOD_CPU_COUNT") or 0) or (os.cpu_count() or 2), 12)); size = max(60, -(-total // (n * 3))); cuts = [(a, min(total, a + size)) for a in range(0, total, size)]; done = 0; tell("frames", 0)
         with ProcessPoolExecutor(n, mp_context=multiprocessing.get_context("spawn")) as ex:
             fs = [ex.submit(chunk, base, doc, a, z, str(job / f"c{i:03}.mp4")) for i, (a, z) in enumerate(cuts)]

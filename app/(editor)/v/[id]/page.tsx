@@ -10,7 +10,7 @@ import { Retry, Waiting } from "@/components/waiting";
 import { requireUser } from "@/lib/auth";
 import { choose } from "@/lib/keys";
 import { ui } from "@/lib/locale";
-import { sourceName, type Lang } from "@/lib/script";
+import { sourceName, type Lang, type Speed } from "@/lib/script";
 import { day, money, nb } from "@/lib/text";
 import { brandOf, costOf, credits, getVideo, sync } from "@/lib/videos";
 export const maxDuration = 300;
@@ -22,7 +22,7 @@ export default async function Page({ params, searchParams }: PageProps<"/v/[id]"
   const ai = v.script ? null : await choose(v.userId), why = ai === "key" ? "nokey" : ai === "search" ? ai : v.error; // say now what is missing
   if (!v.script) return <><TopBar title={nb(v.title)} at={1} /><div className="page max-w-2xl!"><Retry id={v.id} title={v.title} details={v.details} error={why} /><p className="mt-8"><Sure label={t("Supprimer ce projet", "Delete this project")} ask={t("Supprimer ce projet et ses images ?", "Delete this project and its images?")} action={deleteVideo.bind(null, v.id)} /></p></div></>;
   const c = await credits(v);
-  if (!ready) return <Editor key={v.id} v={{ id: v.id, title: v.title, lang: v.lang as Lang, voice: v.voice, script: v.script, sources: v.sources, timing: v.timing, error: v.error, hasVideo: !!v.videoPath }} brand={await brandOf(v)} authors={c.short} />;
+  if (!ready) return <Editor key={v.id} v={{ id: v.id, title: v.title, lang: v.lang as Lang, voice: v.voice, speed: v.speed as Speed, script: v.script, sources: v.sources, timing: v.timing, error: v.error, hasVideo: !!v.videoPath }} brand={await brandOf(v)} authors={c.short} />;
   const used = new Set(v.script.scenes.flatMap(s => s.sources)), src = v.sources.filter(s => used.has(s.n)), cost = await costOf(v.id), url = `/api/files/${v.videoPath}`;
   const tags = v.script.hashtags.filter(Boolean).join(" "), creditText = [...c.full, src.length ? `Sources${l === "fr" ? " " : ""}: ${src.map(sourceName).join(" ; ")}` : ""].filter(Boolean).join("\n"), left = v.expiresAt ? Math.ceil((v.expiresAt.getTime() - new Date().getTime()) / 864e5) : 99;
   return <><TopBar title={nb(v.title)} at={2}><Link className="btn quiet" href={`/v/${v.id}?edit=1`}>{t("Modifier", "Edit")}</Link></TopBar>

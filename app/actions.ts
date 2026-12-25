@@ -15,7 +15,7 @@ import { dropKey, putKey, testKey } from "@/lib/keys";
 import { AIS, MODELS, SERVICES } from "@/lib/services";
 import { acceptInvite, createUser, makeInvite, noUsers, setupCodeOk } from "@/lib/people";
 import { addFound, addUpload, type Found } from "@/lib/photos";
-import { ScriptEdit, type SceneImage } from "@/lib/script";
+import { ScriptEdit, Speed, type SceneImage } from "@/lib/script";
 import { newId, remove, save } from "@/lib/storage";
 import { beginScript, deleteAll, deleteFiles, getVideo, saveEdit, startRender, Stop, stopRender } from "@/lib/videos";
 import { addVoice, dropVoice, voiceOk } from "@/lib/voices";
@@ -38,7 +38,7 @@ export async function join(token: string, name: string, password: string): Promi
 }
 
 /* ---------- create ---------- */
-const New = z.object({ domain: z.string().trim().min(1).max(60), title: z.string().trim().min(4).max(240), audience: z.enum(["cameroon", "africa", "diaspora"]), lang: z.enum(["fr", "en"]), voice: z.string().max(30), seconds: z.number().int().min(60).max(150), brandId: z.string().max(60).nullable(), details: z.string().max(6000) });
+const New = z.object({ domain: z.string().trim().min(1).max(60), title: z.string().trim().min(4).max(240), audience: z.enum(["cameroon", "africa", "diaspora"]), lang: z.enum(["fr", "en"]), voice: z.string().max(30), seconds: z.number().int().min(60).max(150), speed: Speed, brandId: z.string().max(60).nullable(), details: z.string().max(6000) });
 export async function createVideo(d: z.input<typeof New>): Promise<R<{ id: string }>> {
   const u = await requireUser(), p = New.safeParse(d); if (!p.success || !await voiceOk(p.data.voice, p.data.lang)) return { ok: false, error: "other" };
   const [v] = await db.insert(videos).values({ ...p.data, userId: u.id, provider: "" }).returning({ id: videos.id }); return { ok: true, id: v.id };

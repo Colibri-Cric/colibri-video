@@ -63,6 +63,8 @@ export const videos = pgTable("videos", {
   lang: text("lang").notNull(),
   voice: text("voice").notNull(),
   seconds: integer("seconds").notNull(),
+  /* reading speed in percent: 90, 100 or 110 */
+  speed: integer("speed").notNull().default(100),
   details: text("details").notNull().default(""),
   provider: text("provider").notNull(),
   script: jsonb("script").$type<Script>(),

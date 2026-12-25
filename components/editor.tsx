@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeVideo, saveScript } from "@/app/actions";
 import { buildDoc } from "@/lib/compile";
-import { needsContactCheck, type Lang, type Scene, type Script, type Source, type Timing } from "@/lib/script";
+import { needsContactCheck, type Lang, type Scene, type Script, type Source, type Speed, type Timing } from "@/lib/script";
 import { errText, nb } from "@/lib/text";
 import { Frame, frameText } from "./frame";
 import { useUi } from "./lang";
@@ -13,22 +13,22 @@ import { PhotoDialog } from "./photos";
 import { Preview, type Player } from "./preview";
 import { TopBar } from "./steps";
 
-type V = { id: string; title: string; lang: Lang; voice: string; script: Script; sources: Source[]; timing: Record<string, Timing>; error: string | null; hasVideo: boolean };
+type V = { id: string; title: string; lang: Lang; voice: string; speed: Speed; script: Script; sources: Source[]; timing: Record<string, Timing>; error: string | null; hasVideo: boolean };
 const clock = (s: number) => s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")}`;
 const file = (p: string) => p ? `/api/files/${p}` : "";
 export function Editor({ v, brand, authors }: { v: V; brand: { name: string; color: string; logo: string }; authors: string }) {
-  const { t } = useUi(), router = useRouter(), [s, setS] = useState(v.script), [cur, setCur] = useState(v.script.scenes[0].id), [swap, setSwap] = useState<{ scene: string; at: number } | null>(null);
+  const { t } = useUi(), router = useRouter(), [s, setS] = useState(v.script), [speed, setSpeed] = useState(v.speed), [cur, setCur] = useState(v.script.scenes[0].id), [swap, setSwap] = useState<{ scene: string; at: number } | null>(null);
   const [saved, setSaved] = useState<"yes" | "no" | "saving" | "error">("yes"), [err, setErr] = useState(v.error), [busy, setBusy] = useState(false), [on, setOn] = useState(false), player = useRef<Player>(null), ask = useRef<HTMLDialogElement>(null), dirty = useRef(false), queue = useRef(Promise.resolve(true));
-  const b = useMemo(() => buildDoc({ script: s, lang: v.lang, voice: v.voice, sources: v.sources, brand: { ...brand, logo: file(brand.logo) }, timing: v.timing, url: file, authors }), [s, v, brand, authors]);
+  const b = useMemo(() => buildDoc({ script: s, lang: v.lang, voice: v.voice, sources: v.sources, brand: { ...brand, logo: file(brand.logo) }, timing: v.timing, url: file, authors, speed }), [s, v, brand, authors, speed]);
   const i = Math.max(0, s.scenes.findIndex(x => x.id === cur)), scene = b.doc.scenes[i] as { s: number; e: number }, rest = Math.max(scene.s, scene.e - .4), tooLong = b.doc.end > 155, contacts = needsContactCheck(s), warnings = s.scenes.filter(x => x.warning).length;
   const change = (f: (x: Script) => Script) => { dirty.current = true; setSaved("no"); setS(f) };
   const edit = (id: string, f: (x: Scene) => Partial<Scene>, contact = false) => change(o => ({ ...o, contactsChecked: contact ? false : o.contactsChecked, scenes: o.scenes.map(x => x.id === id ? { ...x, ...f(x) } : x) }));
   const save = (x: Script) => queue.current = queue.current.then(async () => {
     setSaved("saving"); dirty.current = false;
-    const r = await saveScript(v.id, { caption: x.caption, hashtags: x.hashtags, contactsChecked: !!x.contactsChecked, scenes: x.scenes.map(c => ({ id: c.id, text: c.text, headline: c.headline, sub: c.sub, note: c.note, value: c.value, items: c.items.map(k => ({ label: k.label, detail: k.detail, value: k.value })), images: c.images.map(k => k.id) })) }).catch(() => ({ ok: false }));
+    const r = await saveScript(v.id, { speed, caption: x.caption, hashtags: x.hashtags, contactsChecked: !!x.contactsChecked, scenes: x.scenes.map(c => ({ id: c.id, text: c.text, headline: c.headline, sub: c.sub, note: c.note, value: c.value, items: c.items.map(k => ({ label: k.label, detail: k.detail, value: k.value })), images: c.images.map(k => k.id) })) }).catch(() => ({ ok: false }));
     setSaved(r.ok ? dirty.current ? "no" : "yes" : "error"); return r.ok;
   });
-  useEffect(() => { if (!dirty.current) return; const k = setTimeout(() => save(s), 1200); return () => clearTimeout(k) }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!dirty.current) return; const k = setTimeout(() => save(s), 1200); return () => clearTimeout(k) }, [s, speed]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const w = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault() }; addEventListener("beforeunload", w); return () => removeEventListener("beforeunload", w) }, []);
   const go = async (x: Script) => { setBusy(true); setErr(null); if (!await save(x)) { setBusy(false); setErr("other"); return } const r = await makeVideo(v.id); if (r.ok) router.push(`/v/${v.id}`); else setErr(r.error); router.refresh(); setBusy(false) };
   const play = () => { if (on) { player.current?.seek(rest); setOn(false) } else { player.current?.play(scene.s, scene.e); setOn(true) } };
@@ -48,6 +48,7 @@ export function Editor({ v, brand, authors }: { v: V; brand: { name: string; col
   return <><TopBar title={nb(v.title)} at={1} note={{ yes: t("Enregistré", "Saved"), no: "", saving: t("Enregistrement…", "Saving…"), error: t("Non enregistré. Vérifiez votre connexion.", "Not saved. Check your connection.") }[saved]}>{v.hasVideo && <Link className="btn quiet max-sm:hidden" href={`/v/${v.id}`}>{t("Voir la vidéo", "See the video")}</Link>}<button className="btn" onClick={start} disabled={busy || tooLong}>{busy ? t("Envoi…", "Sending…") : t("Créer la vidéo", "Create the video")}</button></TopBar>
     <div className="editor three">
       <section className="border-line max-lg:order-2 lg:border-r"><div className="px-5 pb-2 pt-5"><h2>{t("Script", "Script")}</h2><p className="hint">{t(`${s.scenes.length} scènes, environ ${clock(b.doc.end)}. Cliquez sur un texte pour le modifier.`, `${s.scenes.length} scenes, about ${clock(b.doc.end)}. Click a text to change it.`)}</p><p className="hint mt-1">{t("« Créer la vidéo » lance la voix et le montage, payés par le budget de l’équipe. Une correction faite ensuite demande de recréer la vidéo.", "“Create the video” starts the voice and editing, paid from the team’s budget. A change made afterwards means creating the video again.")}</p>
+        <div className="mt-4"><p className="lab" id="speed">{t("Vitesse de la voix", "Voice speed")}</p><div className="seg" role="group" aria-labelledby="speed">{([[90, t("Lente", "Slow")], [100, t("Normale", "Normal")], [110, t("Rapide", "Fast")]] as [Speed, string][]).map(([n, x]) => <button key={n} type="button" aria-pressed={speed === n} onClick={() => { if (n === speed) return; dirty.current = true; setSaved("no"); setOn(false); setSpeed(n) }}>{x}</button>)}</div><p className="hint mt-1.5">{speed === 90 ? t("10 % plus lente : plus facile à suivre, mais la vidéo est plus longue.", "10% slower: easier to follow, but the video is longer.") : speed === 110 ? t("10 % plus rapide : plus dynamique, et la vidéo est plus courte.", "10% faster: more energetic, and the video is shorter.") : t("Le rythme naturel de la voix.", "The natural pace of the voice.")} {t("Changer la vitesse ne refait pas l’enregistrement de la voix.", "Changing the speed does not record the voice again.")}</p></div>
         {(err || tooLong) && <p className="wrong mt-3" role="alert">{errText(tooLong ? "long" : err, t)}</p>}{warnings > 0 && <p className="note mt-3">{warnings > 1 ? t(`${warnings} points à vérifier avant de créer la vidéo.`, `${warnings} points to check before making the video.`) : t("1 point à vérifier avant de créer la vidéo.", "1 point to check before making the video.")}</p>}</div>
         <ol className="px-2">{s.scenes.map((x, n) => { const me = cur === x.id, sel = () => { if (!me) { setCur(x.id); setOn(false) } }; return <li key={x.id} id={"s-" + x.id} onFocus={sel} onClick={sel} className={`flex gap-3 rounded-xl p-3 max-lg:scroll-mt-[46dvh] ${me ? "bg-wash" : "hover:bg-mist"}`}>
           <span className={`w-4 shrink-0 pt-0.5 text-right text-sm tabular-nums ${me ? "font-semibold text-deep" : "text-soft"}`}>{n + 1}</span><Frame text={frameText(x, v.lang)} img={x.images[0]?.path} color={brand.color} className={`w-[52px] shrink-0 self-start rounded-md! ${me ? "outline-2 outline-offset-1 outline-blue" : ""}`} />
