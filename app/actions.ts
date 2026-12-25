@@ -131,4 +131,5 @@ export async function pickModel(a: string, model: string): Promise<R> {
   await db.update(user).set({ aiModels: sql`${user.aiModels} || ${JSON.stringify({ [p.data]: model })}::jsonb` }).where(eq(user.id, u.id)); revalidatePath("/", "layout"); return { ok: true };
 }
 /* ---------- appearance ---------- */
+export async function tourSeen() { const u = await requireUser(); await db.update(user).set({ tourAt: new Date() }).where(eq(user.id, u.id)); revalidatePath("/") }
 export async function setTheme(x: string) { const c = await cookies(); if (x === "dark" || x === "light") c.set("theme", x, { maxAge: 31536000, sameSite: "lax", path: "/" }); else c.delete("theme"); revalidatePath("/", "layout") }

@@ -14,6 +14,7 @@ export const user = pgTable("user", {
   disabled: boolean("disabled").notNull().default(false),
   teamKeys: boolean("team_keys").notNull().default(false), // may use the AI keys shared by the team
   aiModels: jsonb("ai_models").$type<Record<string, string>>().notNull().default({}), // the model chosen for each AI
+  tourAt: timestamp("tour_at", { withTimezone: true }), // when the guided tour was closed; empty = shown at the next visit
   aiChoice: text("ai_choice"), // the AI this person prefers; empty = automatic
 });
 
