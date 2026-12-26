@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "crypto";
-import { and, count, eq, gt, isNull } from "drizzle-orm";
+import { and, count, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { auth } from "./auth";
 import { db } from "./db";
 import { invites } from "./db/app-schema";
@@ -19,6 +19,8 @@ export async function makeInvite(email: string, name: string, role: string, team
   return `${APP_URL}/invite/${token}`;
 }
 const open = (t: string) => and(eq(invites.tokenHash, hash(t)), isNull(invites.usedAt), gt(invites.expiresAt, new Date()));
+/* a link already used means the access exists: the page then offers to sign in */
+export const usedInvite = async (token: string) => (await db.select({ id: invites.id }).from(invites).where(and(eq(invites.tokenHash, hash(token)), isNotNull(invites.usedAt)))).length > 0;
 export async function readInvite(token: string) {
   const [i] = await db.select().from(invites).where(open(token)); if (!i) return null;
   const [u] = await db.select({ id: user.id }).from(user).where(eq(user.email, i.email)); return { email: i.email, name: i.name, exists: !!u };
