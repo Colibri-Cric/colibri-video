@@ -1,13 +1,19 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createAuthClient } from "better-auth/react";
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
-import { join, setup } from "@/app/actions";
+import { join, setup, signOut } from "@/app/actions";
 import { useUi } from "./lang";
 import { Mark } from "./mark";
 const client = createAuthClient({ plugins: [oauthProviderClient()] });
 export function Shell({ title, children }: { title: string; children: React.ReactNode }) { return <main className="grid min-h-dvh content-center justify-items-center bg-mist px-4 py-12"><Mark /><div className="card mt-7 w-full max-w-[410px] p-6 sm:p-8"><h1 className="mb-6 text-[1.4rem]!">{title}</h1>{children}</div></main> }
 function F({ id, label, ...p }: { id: string; label: string } & React.InputHTMLAttributes<HTMLInputElement>) { return <div><label className="lab" htmlFor={id}>{label}</label><input id={id} name={id} required className="field" {...p} /></div> }
+/* never slip silently into an account left open on this device: it may be someone else's */
+export function Already({ name, email }: { name: string; email: string }) {
+  const { t } = useUi();
+  return <Shell title={t("Un compte est déjà ouvert ici", "An account is already open here")}><p className="font-medium">{name}</p><p className="hint break-all">{email}</p><Link className="btn mt-6 w-full" href="/">{t("Continuer avec ce compte", "Continue with this account")}</Link><form action={signOut}><button className="btn quiet mt-3 w-full">{t("Ce n’est pas moi : changer de compte", "This is not me: switch account")}</button></form></Shell>;
+}
 export function Login() {
   const { t } = useUi(), [err, setErr] = useState(""), [busy, go] = useState(false);
   return <Shell title={t("Connexion", "Sign in")}><form className="space-y-5" onSubmit={async e => { e.preventDefault(); const f = new FormData(e.currentTarget); go(true); setErr("");
