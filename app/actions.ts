@@ -106,11 +106,11 @@ export async function invite(email: string, name: string, role: string, teamKeys
   await requireAdmin(); const p = z.email().max(200).safeParse(email.trim()); if (!p.success) return { ok: false, error: "email" };
   return { ok: true, link: await makeInvite(p.data, name.trim().slice(0, 80), role === "admin" ? "admin" : "member", teamKeys === true) };
 }
-export async function updatePerson(id: string, d: { role?: string; limitDollars?: number | null; disabled?: boolean; teamKeys?: boolean }): Promise<R> {
+export async function updatePerson(id: string, d: { name?: string; role?: string; limitDollars?: number | null; disabled?: boolean; teamKeys?: boolean }): Promise<R> {
   const me = await requireAdmin(); if (id === me.id && (d.disabled || d.role === "member")) return { ok: false, error: "self" }; // never lock the last door from inside
-  const set: Partial<typeof user.$inferInsert> = {}; if (d.role) set.role = d.role === "admin" ? "admin" : "member"; if (d.disabled !== undefined) set.disabled = !!d.disabled; if (d.teamKeys !== undefined) set.teamKeys = d.teamKeys === true;
+  const set: Partial<typeof user.$inferInsert> = {}; if (typeof d.name === "string" && d.name.trim()) set.name = d.name.trim().slice(0, 80); if (d.role) set.role = d.role === "admin" ? "admin" : "member"; if (d.disabled !== undefined) set.disabled = !!d.disabled; if (d.teamKeys !== undefined) set.teamKeys = d.teamKeys === true;
   if (d.limitDollars !== undefined) set.limitCents = d.limitDollars === null || !Number.isFinite(d.limitDollars) ? null : Math.max(0, Math.min(1e5, Math.round(d.limitDollars * 100)));
-  if (Object.keys(set).length) await db.update(user).set(set).where(eq(user.id, id)); if (d.disabled) await db.delete(session).where(eq(session.userId, id)); revalidatePath("/admin", "layout"); return { ok: true };
+  if (Object.keys(set).length) await db.update(user).set(set).where(eq(user.id, id)); if (d.disabled) await db.delete(session).where(eq(session.userId, id)); revalidatePath("/", "layout"); return { ok: true };
 }
 export async function cancelInvite(id: string) { await requireAdmin(); await db.delete(invites).where(and(eq(invites.id, id), isNull(invites.usedAt))); revalidatePath("/admin", "layout") }
 export async function saveSettings(d: { provider: string; gemini: number; deepseek: number; mistral: number; anthropic: number; openai: number; runpod: number; keepDays: number }): Promise<R> {
